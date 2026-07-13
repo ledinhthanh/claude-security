@@ -1,0 +1,132 @@
+# claude-security policy file
+# Copy to ~/.claude/security/policy.yaml and edit as needed.
+#
+# Profile selection priority:
+#   1. $CLAUDE_SECURITY_PROFILE env var (if set)
+#   2. permission_mode "bypassPermissions" → profile "auto_bypass" if defined, else default_profile
+#   3. default_profile
+
+default_profile: dev
+
+logging:
+  path: ~/.claude/security/denied.log
+  format: jsonl       # "jsonl" or "text"
+  redact_args: true   # mask --token=, -p, Bearer values before logging
+
+profiles:
+  # ───────── base ─────────
+  # All other profiles extend this one. Profile inheritance uses
+  # shallow merge: scalars override, slices are replaced.
+  base:
+    pipe_to_interpreter: true
+    block_subshell: true
+    block_redirect_out_of_scope: true
+    destructive:
+      block_rm_rf: true
+      block_dd: true
+      block_sudo: true
+      block_shred: true
+    git:
+      block_force_push: true
+      block_hard_reset: true
+      block_clean: true
+      block_branch_delete: false
+    filesystem:
+      auto_detect_project_root: true
+      allowed_write_dirs:
+        - "src/**"
+        - "test/**"
+        - "tests/**"
+        - "docs/**"
+        - ".claude/**"
+        - "tmp/**"
+        - "build/**"
+      forbidden_write_prefix:
+        - "/etc"
+        - "/System"
+        - "/usr"
+        - "/bin"
+        - "/sbin"
+        - "/var"
+        - "/lib"
+
+  # ───────── dev ─────────
+  # Default for interactive work. Allowlist lists what you routinely
+  # use; anything else is up to the user to override.
+  dev:
+    extends: base
+    allowlist:
+      - git
+      - go
+      - npm
+      - pnpm
+      - yarn
+      - cargo
+      - python
+      - python3
+      - pytest
+      - ls
+      - cat
+      - head
+      - tail
+      - grep
+      - rg
+      - find
+      - fd
+      - make
+      - cmake
+      - docker
+      - sed
+      - jq
+      - tree
+      - wc
+      - diff
+      - mv
+      - cp
+      - mkdir
+      - touch
+      - "docker build"
+      - "docker compose"
+      - "docker ps"
+      - "docker images"
+      - "docker logs"
+
+  # ───────── ci ─────────
+  # Stricter: no destructive git, no shell-level scripting tools.
+  ci:
+    extends: base
+    allowlist:
+      - git
+      - go
+      - npm
+      - pnpm
+      - cargo
+      - python
+      - pytest
+      - ls
+      - cat
+      - grep
+      - rg
+      - find
+      - make
+      - cmake
+      - docker
+    git:
+      block_branch_delete: true
+
+  # ───────── prod ─────────
+  # Hardest: default-deny. Anything not in the allowlist is rejected.
+  prod:
+    extends: ci
+    default_deny: true
+    destructive:
+      block_rm: true   # even scoped rm is denied in prod
+
+  # ───────── auto_bypass ─────────
+  # Active when permission_mode is "bypassPermissions". Same as dev
+  # but with extra destructive-rm blocking to compensate for the
+  # lack of permission prompts.
+  auto_bypass:
+    extends: dev
+    destructive:
+      block_rm: true

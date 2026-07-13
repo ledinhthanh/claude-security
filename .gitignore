@@ -1,0 +1,15 @@
+# Build artifacts
+/security-gate
+/dist/
+*.test
+coverage.out
+coverage.html
+
+# Editor / OS
+.DS_Store
+.vscode/
+.idea/
+*.swp
+
+# Local config overrides
+*.local.yaml
